@@ -1,15 +1,18 @@
 import { useQuery } from "@tanstack/react-query"
-import { useState, useRef, useEffect } from "react"
-import { Link, useNavigate } from "react-router-dom"
+import { useState, useRef, useEffect, useLayoutEffect } from "react"
+import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { api } from "../lib/api"
 import GameCard from "../components/GameCard"
 import ActivityFeed from "../components/Feed/ActivityFeed"
+import Standings from "../components/Home/Standings"
 import ChevronLeftRoundedIcon from "@mui/icons-material/ChevronLeftRounded"
 import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded"
 import ViewCarouselRoundedIcon from "@mui/icons-material/ViewCarouselRounded"
 import TableRowsRoundedIcon from "@mui/icons-material/TableRowsRounded"
 import PlayCircleRoundedIcon from "@mui/icons-material/PlayCircleRounded"
 import ChatBubbleOutlineRoundedIcon from "@mui/icons-material/ChatBubbleOutlineRounded"
+import SportsBasketballRoundedIcon from "@mui/icons-material/SportsBasketballRounded"
+import LeaderboardRoundedIcon from "@mui/icons-material/LeaderboardRounded"
 import TeamLogoImg from "../components/TeamLogo"
 import { useSettings } from "../context/SettingsContext"
 
@@ -439,7 +442,84 @@ function LatestGamesTable({ title, games, isLoading, actions }) {
   )
 }
 
+/* ── page tabs: Games (everything else) or Standings on its own ──
+ * The tab lives in the URL (/?tab=standings), so it survives a refresh and can be linked to. */
+const HOME_TABS = [
+  { key: "games", label: "Games", Icon: SportsBasketballRoundedIcon },
+  { key: "standings", label: "Standings", Icon: LeaderboardRoundedIcon },
+]
+
+function HomeTabs({ tab, onChange }) {
+  // The orange underline is one bar that slides to whichever tab is active.
+  const listRef = useRef(null)
+  const [bar, setBar] = useState(null) // { left, width } of the active tab
+
+  useLayoutEffect(() => {
+    const list = listRef.current
+    if (!list) return
+    const measure = () => {
+      const el = list.querySelector(`#home-tab-${tab}`)
+      if (el) setBar({ left: el.offsetLeft, width: el.offsetWidth })
+    }
+    measure()
+    // re-measure if a tab's size changes (web font loading in, screen resize)
+    const ro = new ResizeObserver(measure)
+    list.querySelectorAll('[role="tab"]').forEach((el) => ro.observe(el))
+    return () => ro.disconnect()
+  }, [tab])
+
+  // left/right arrow keys move between tabs, as screen-reader users expect
+  const onKeyDown = (e) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return
+    const i = HOME_TABS.findIndex((t) => t.key === tab)
+    const next = HOME_TABS[(i + (e.key === "ArrowRight" ? 1 : -1) + HOME_TABS.length) % HOME_TABS.length]
+    onChange(next.key)
+    document.getElementById(`home-tab-${next.key}`)?.focus()
+  }
+  return (
+    <div ref={listRef} role="tablist" aria-label="Home" onKeyDown={onKeyDown} className="relative mb-8 flex gap-6">
+      {HOME_TABS.map(({ key, label, Icon }) => {
+        const active = tab === key
+        return (
+          <button
+            key={key}
+            id={`home-tab-${key}`}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            aria-controls="home-panel"
+            tabIndex={active ? 0 : -1}
+            onClick={() => onChange(key)}
+            className={`flex items-center gap-2 px-1 pb-3 text-sm font-semibold uppercase tracking-widest transition-colors ${
+              active ? "text-white" : "text-text-muted hover:text-white"
+            }`}
+          >
+            <Icon sx={{ fontSize: 18 }} />
+            {label}
+          </button>
+        )
+      })}
+      {bar && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-0 left-0 h-0.5 rounded-full bg-accent-orange transition-[transform,width] duration-300 ease-out motion-reduce:transition-none"
+          style={{ width: bar.width, transform: `translateX(${bar.left}px)` }}
+        />
+      )}
+    </div>
+  )
+}
+
 export default function Home() {
+  const [params, setParams] = useSearchParams()
+  const tab = params.get("tab") === "standings" ? "standings" : "games"
+  const changeTab = (key) => {
+    const next = new URLSearchParams(params)
+    if (key === "games") next.delete("tab")
+    else next.set("tab", key)
+    setParams(next, { replace: true })
+  }
+
   const recent = useQuery({
     queryKey: ["games", "recent"],
     queryFn: () => api.get("/games/recent", { timeout: 300000 }).then((r) => r.data), // 5 min ceiling
@@ -464,28 +544,38 @@ export default function Home() {
 
   return (
     <div>
-      {view === "table" ? (
-        <LatestGamesTable
-          title="Latest Games"
-          games={recent.data}
-          isLoading={recent.isLoading}
-          actions={toggle}
-        />
-      ) : (
-        <CarouselRow
-          title="Latest Games"
-          games={recent.data}
-          isLoading={recent.isLoading}
-          skeletons={10}
-          actions={toggle}
-        />
-      )}
-      <GameRow
-        title="Popular Games"
-        games={popular.data}
-        isLoading={popular.isLoading}
-      />
-      <ActivityFeed />
+      <HomeTabs tab={tab} onChange={changeTab} />
+
+      <div id="home-panel" role="tabpanel" aria-labelledby={`home-tab-${tab}`}>
+        {tab === "standings" ? (
+          <Standings />
+        ) : (
+          <>
+            {view === "table" ? (
+              <LatestGamesTable
+                title="Latest Games"
+                games={recent.data}
+                isLoading={recent.isLoading}
+                actions={toggle}
+              />
+            ) : (
+              <CarouselRow
+                title="Latest Games"
+                games={recent.data}
+                isLoading={recent.isLoading}
+                skeletons={10}
+                actions={toggle}
+              />
+            )}
+            <GameRow
+              title="Popular Games"
+              games={popular.data}
+              isLoading={popular.isLoading}
+            />
+            <ActivityFeed />
+          </>
+        )}
+      </div>
     </div>
   )
 }
