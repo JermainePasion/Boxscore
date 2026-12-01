@@ -20,6 +20,7 @@ import pyramidReviewRoutes from "./src/routes/pyramidReviewRoutes.js"
 import listReviewRoutes from "./src/routes/listReviewRoutes.js"
 import matchupRoutes from "./src/routes/matchupRoutes.js"
 import settingsRoutes from "./src/routes/settingsRoutes.js"
+import standingsRoutes from "./src/routes/standingsRoutes.js"
 
 import { startHighlightSync } from "./lib/youtube.js"
 import { startGameSync } from "./lib/gameSync.js"
@@ -83,6 +84,7 @@ app.use("/api/users", userRoutes)
 app.use("/api/users", followRoutes)
 app.use("/api/feed", feedRoutes)
 app.use("/api/settings", settingsRoutes)
+app.use("/api/standings", standingsRoutes)
 
 app.use("/api/img", imgRoutes)
 
