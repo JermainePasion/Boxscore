@@ -216,7 +216,7 @@ export default function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [authOpen, setAuthOpen] = useState(false)
   const [authMode, setAuthMode] = useState("login")
-  const { user, isAuthed, logout } = useAuth()
+  const { user, isAuthed, logout, sessionExpired, dismissSessionExpired } = useAuth()
 
   const closeMobile = () => setMobileOpen(false)
 
@@ -225,6 +225,11 @@ export default function Navbar() {
     setAuthOpen(true)
     setMobileOpen(false)
   }
+
+  // Login ran out while browsing: ask the user to sign in again.
+  useEffect(() => {
+    if (sessionExpired) openAuth("login")
+  }, [sessionExpired])
 
   // While the mobile menu is open: lock page scroll, close on Escape,
   // and auto-close if the viewport grows to desktop width.
@@ -359,8 +364,12 @@ export default function Navbar() {
 
       <AuthModal
         open={authOpen}
-        onClose={() => setAuthOpen(false)}
+        onClose={() => {
+          setAuthOpen(false)
+          dismissSessionExpired()
+        }}
         initialMode={authMode}
+        notice={sessionExpired ? "Your session has expired. Please sign in again." : null}
       />
     </>
   )

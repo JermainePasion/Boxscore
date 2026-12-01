@@ -4,7 +4,7 @@ import { api } from "../lib/api"
 import { useAuth } from "../context/AuthContext"
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded"
 
-export default function AuthModal({ open, onClose, initialMode = "login" }) {
+export default function AuthModal({ open, onClose, initialMode = "login", notice = null }) {
   const { login } = useAuth()
   const [mode, setMode] = useState(initialMode)
   const [form, setForm] = useState({ username: "", email: "", password: "" })
@@ -78,6 +78,12 @@ export default function AuthModal({ open, onClose, initialMode = "login" }) {
             ? "Rate games, write reviews, build your GOAT pyramid."
             : "Join and start logging the games you watch."}
         </p>
+
+        {notice && mode === "login" && (
+          <p role="status" className="-mt-2 mb-4 rounded-md border border-gold/40 bg-gold/10 px-3 py-2 text-xs text-gold">
+            {notice}
+          </p>
+        )}
 
         <div className="flex flex-col gap-3">
           {mode === "register" && (
